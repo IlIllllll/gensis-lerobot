@@ -1,0 +1,10 @@
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+dataset = LeRobotDataset("slobot/dora_collection_01", root="/workspace/Dorobot/data",force_cache_sync=False)
+print(dataset.meta.total_episodes)
+print(dataset.meta.total_frames)
+print(dataset.meta.total_tasks)
+print(dataset.meta.total_chunks)
+print(dataset.meta.total_episodes)
+print(dataset.meta.total_frames)
+print(dataset.meta.total_tasks)
+print(dataset.meta.total_chunks)
