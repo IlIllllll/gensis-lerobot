@@ -1,0 +1,37 @@
+nodes:
+  - id: keyboard
+    path: ../scripts/keyboard_node.py
+    inputs:
+      tick: dora/timer/millis/33
+    outputs:
+      - qpos
+      - recorder_action
+      - reset
+      - delete_action
+    env:
+      PYTHONPATH: ".."
+
+  - id: follower
+    path: ../scripts/follower_node.py
+    inputs:
+      qpos: keyboard/qpos
+      tick: dora/timer/millis/33
+      reset: keyboard/reset
+    outputs:
+      - image
+      - sim_qpos
+      - action_qpos
+    env:
+      PYTHONPATH: ".."
+      CUDA_VISIBLE_DEVICES: "0"
+
+  - id: recorder
+    path: ../scripts/recorder_node.py
+    inputs:
+      image: follower/image
+      sim_qpos: follower/sim_qpos
+      action_qpos: follower/action_qpos
+      recorder_action: keyboard/recorder_action
+      delete_action: keyboard/delete_action
+    env:
+      PYTHONPATH: ".."

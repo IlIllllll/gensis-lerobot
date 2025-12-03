@@ -1,0 +1,31 @@
+nodes:
+  # 1. 真机/遥操作节点 (Leader)
+  - id: leader
+    path: ../scripts/leader_node.py
+    outputs:
+      - qpos
+    inputs:
+      tick: dora/timer/millis/33 # 30Hz
+
+  # 2. 仿真节点 (Follower)
+  - id: follower
+    path: ../scripts/follower_node.py
+    inputs:
+      qpos: leader/qpos
+    outputs:
+      - image
+      - sim_qpos
+      - action_qpos
+    env:
+      PYTHONPATH: ".."
+      CUDA_VISIBLE_DEVICES: "0"
+
+  # 3. 录制节点 (Recorder)
+  - id: recorder
+    path: ../scripts/recorder_node.py
+    inputs:
+      image: follower/image
+      sim_qpos: follower/sim_qpos
+      action_qpos: follower/action_qpos
+    env:
+      PYTHONPATH: ".."

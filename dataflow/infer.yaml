@@ -1,0 +1,25 @@
+nodes:
+  # --- 1. 策略节点 (Policy) ---
+  - id: policy
+    path: ../scripts/policy_node.py
+    inputs:
+      image: follower/image
+      sim_qpos: follower/sim_qpos
+    outputs:
+      - action
+    env:
+      PYTHONPATH: ".."
+      CUDA_VISIBLE_DEVICES: "0"
+
+  # --- 2. 仿真节点 (Follower) ---
+  - id: follower
+    path: ../scripts/follower_node.py
+    inputs:
+      action_qpos: policy/action
+      tick: dora/timer/millis/33
+    outputs:
+      - image
+      - sim_qpos
+    env:
+      PYTHONPATH: ".."
+      CUDA_VISIBLE_DEVICES: "0"

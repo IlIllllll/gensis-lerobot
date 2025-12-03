@@ -1,0 +1,27 @@
+[project]
+name = "slobot"
+version = "0.1.17"
+
+dependencies = [
+    # "genesis-world @ git+https://github.com/Genesis-Embodied-AI/Genesis.git",
+    "torch",
+    # "lerobot @ git+https://github.com/huggingface/lerobot.git",
+
+    "feetech-servo-sdk", # to control motors
+
+    "gradio", # to build webapps
+
+    # "nvidia-gr00t-sdk" @ git+https://github.com/NVIDIA/Isaac-GR00T.git
+
+    "ipykernel", # to run notebooks
+
+    "modal", # serverless GPU compute platform
+
+    "pyscipopt" # SCIP solver
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"slobot.config" = ["trs_so_arm100/*", "trs_so_arm100/assets/*", "assets/*"]
