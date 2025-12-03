@@ -85,6 +85,7 @@ class KeyboardController:
         
         self.pressed_keys = set()
         self.recorder_action_queue = []
+        self.reset_queue = []  # 重置信号队列
         self.listener = keyboard.Listener(on_press=self.on_press, on_release=self.on_release)
         self.listener.start()
         
@@ -99,6 +100,12 @@ class KeyboardController:
         # 数字键 1/2 控制录制，仅在按下瞬间触发
         if not was_pressed and isinstance(k, str) and k in ("1", "2"):
             self.recorder_action_queue.append(int(k))
+        
+        # 数字键 0 触发重置信号，仅在按下瞬间触发
+        if not was_pressed and isinstance(k, str) and k == "0":
+            self.reset_queue.append(1)  # 发送重置信号
+            self.reset_to_initial()  # 重置键盘控制器到初始状态
+            print("[KEYBOARD] 重置信号已触发")
 
     def on_release(self, key):
         try: k = key.char.lower()
@@ -112,6 +119,22 @@ class KeyboardController:
         actions = self.recorder_action_queue
         self.recorder_action_queue = []
         return actions
+    
+    def consume_reset_actions(self):
+        if not self.reset_queue:
+            return []
+        resets = self.reset_queue
+        self.reset_queue = []
+        return resets
+    
+    def reset_to_initial(self):
+        """重置键盘控制器到初始状态"""
+        self.target_pos = self.init_pos.copy()
+        self.target_euler = self.init_euler.copy()
+        self.gripper_pos = self.init_gripper
+        # 重新计算初始 qpos
+        self._solve_ik_and_update(init=True)
+        print("[KEYBOARD] 键盘控制器已重置到初始状态")
 
     def _solve_ik_and_update(self, init=False):
         """
@@ -179,10 +202,9 @@ class KeyboardController:
                 elif axis == 'roll': self.target_euler[0] += ROT_STEP * direction; moved = True
                 elif axis == 'gripper': self.gripper_pos += GRIPPER_STEP * direction; moved = True
                 elif axis == 'reset': 
-                    self.target_pos = self.init_pos.copy()
-                    self.target_euler = self.init_euler.copy()
-                    self.gripper_pos = self.init_gripper
-                    moved = True
+                    # 重置信号已在 on_press 中处理，这里不需要做任何操作
+                    # 保持当前状态，不更新 qpos
+                    pass
 
         if not moved:
             return self.last_valid_qpos
@@ -225,6 +247,18 @@ def main():
 
     for event in node:
         if event["type"] == "INPUT" and event["id"] == "tick":
+            # 先检查是否有重置信号，如果有则先处理重置
+            reset_count = len(controller.consume_reset_actions())
+            if reset_count > 0:
+                print(f"[KEYBOARD] 发送重置信号 (count: {reset_count})")
+                for _ in range(reset_count):
+                    node.send_output("reset", pa.array([1], type=pa.int64()))
+                # 重置后立即发送新的初始 qpos（reset_to_initial 已经更新了 last_valid_qpos）
+                if controller.last_valid_qpos is not None:
+                    node.send_output("qpos", pa.array(controller.last_valid_qpos))
+                    print(f"[KEYBOARD] 已发送重置后的初始 qpos: {controller.last_valid_qpos}")
+            
+            # 正常获取并发送 qpos（如果已经重置，会返回重置后的 qpos）
             qpos = controller.get_action()
             if qpos is not None:
                 node.send_output("qpos", pa.array(qpos))

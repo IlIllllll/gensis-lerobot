@@ -49,7 +49,7 @@ def main():
     # 添加交互物体 (球体和杯子)
     target_x = 0.35
     offset_y = 0.15
-    ball = scene.add_entity(
+    cylinder = scene.add_entity(
         gs.morphs.Cylinder(radius=0.02, height=0.06, pos=(target_x, offset_y, 0.21)),
         material=gs.materials.Rigid(rho=1000, friction=1.0),
         surface=gs.surfaces.Rough(color=(1.0, 0.2, 0.2)), 
@@ -97,28 +97,84 @@ def main():
     
     print("FOLLOWER: 物理参数已优化 (Anti-Tunneling Mode)")
 
-    current_action = torch.zeros(robot.n_dofs, device="cuda")
-    current_action[1] = -0.5 
-    current_action[2] = 0.5
+    # 保存初始状态
+    init_robot_qpos = torch.zeros(robot.n_dofs, device="cuda")
+    init_robot_qpos[1] = -0.5 
+    init_robot_qpos[2] = 0.5
+    init_robot_qpos = torch.clamp(init_robot_qpos, min=dof_lower, max=dof_upper)
     
-    current_action = torch.clamp(current_action, min=dof_lower, max=dof_upper)
+    init_ball_pos = (target_x, offset_y, 0.21)
+    init_cup_pos = cup_pos
+    # 初始旋转：单位四元数 (w, x, y, z) = (1, 0, 0, 0) 表示无旋转（垂直方向）
+    init_rot_quat = torch.tensor([1.0, 0.0, 0.0, 0.0], dtype=torch.float32, device="cuda")
+
+    current_action = init_robot_qpos.clone()
     robot.control_dofs_position(current_action)
     
     for _ in range(50):
         scene.step()
 
     print("FOLLOWER: 仿真循环启动")
+    
+    def reset_simulation():
+        """重置整个仿真环境到初始状态"""
+        print("FOLLOWER: 重置仿真环境...")
+        
+        # 重置机械臂位置到初始角度
+        reset_qpos = init_robot_qpos.clone()
+        reset_qpos = torch.clamp(reset_qpos, min=dof_lower, max=dof_upper)
+        # 先直接设置位置（立即重置）
+        robot.set_qpos(reset_qpos)
+        # 然后设置控制目标（让机械臂平滑回到初始位置）
+        robot.control_dofs_position(reset_qpos)
+        reset_action = reset_qpos.clone()
+        
+        # 重置圆柱体和杯子位置（如果 API 支持）
+        # 关键：需要同时重置位置、旋转、线速度、角速度，确保物体像初始状态一样垂直下落
+        try:
+            zero_vel = torch.zeros(3, dtype=torch.float32, device="cuda")
+            zero_ang_vel = torch.zeros(3, dtype=torch.float32, device="cuda")
+            
+            # 重置圆柱体
+            # 设置旋转（单位四元数表示无旋转，垂直方向）
+            cylinder.set_quat(init_rot_quat)
+            # 尝试 tensor 格式
+            init_ball_pos_tensor = torch.tensor(init_ball_pos, dtype=torch.float32, device="cuda")
+            cylinder.set_pos(init_ball_pos_tensor)
+            
+            # 重置杯子
+            cup.set_quat(init_rot_quat)
+            init_cup_pos_tensor = torch.tensor(init_cup_pos, dtype=torch.float32, device="cuda")
+            cup.set_pos(init_cup_pos_tensor)
+                
+        except Exception as e:
+            print(f"FOLLOWER: 重置物体时发生异常: {e}")
+            import traceback
+            traceback.print_exc()
+        
+        # 运行几步让物理稳定
+        for _ in range(20):
+            scene.step()
+        
+        print("FOLLOWER: 环境重置完成，机械臂已回到初始角度")
+        return reset_action
 
     for event in node:
         if event["type"] == "INPUT":
             event_id = event["id"]
+            
+            # 处理重置信号
+            if event_id == "reset":
+                print("FOLLOWER: 收到重置信号")
+                current_action = reset_simulation()
+                # 重置后继续执行后续步骤，所以不在这里 return
             
             if event_id == "action_qpos" or event_id == "qpos":
                 val = event["value"].to_numpy()
                 target_tensor = torch.tensor(val, dtype=torch.float32, device="cuda")
                 current_action = torch.clamp(target_tensor, min=dof_lower, max=dof_upper)
 
-            if event_id in ["action_qpos", "qpos", "tick"]:
+            if event_id in ["action_qpos", "qpos", "tick", "reset"]:
                 robot.control_dofs_position(current_action)
                 scene.step()
 
