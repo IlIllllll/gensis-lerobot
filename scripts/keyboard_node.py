@@ -86,6 +86,7 @@ class KeyboardController:
         self.pressed_keys = set()
         self.recorder_action_queue = []
         self.reset_queue = []  # 重置信号队列
+        self.delete_queue = []  # 删除信号队列
         self.listener = keyboard.Listener(on_press=self.on_press, on_release=self.on_release)
         self.listener.start()
         
@@ -106,6 +107,11 @@ class KeyboardController:
             self.reset_queue.append(1)  # 发送重置信号
             self.reset_to_initial()  # 重置键盘控制器到初始状态
             print("[KEYBOARD] 重置信号已触发")
+        
+        # 数字键 3 触发删除信号，仅在按下瞬间触发
+        if not was_pressed and isinstance(k, str) and k == "3":
+            self.delete_queue.append(1)  # 发送删除信号
+            print("[KEYBOARD] 删除信号已触发")
 
     def on_release(self, key):
         try: k = key.char.lower()
@@ -126,6 +132,13 @@ class KeyboardController:
         resets = self.reset_queue
         self.reset_queue = []
         return resets
+    
+    def consume_delete_actions(self):
+        if not self.delete_queue:
+            return []
+        deletes = self.delete_queue
+        self.delete_queue = []
+        return deletes
     
     def reset_to_initial(self):
         """重置键盘控制器到初始状态"""
@@ -240,6 +253,7 @@ def main():
     print("  [U/J] 夹爪 (Grip) - 独立控制")
     print("  [1/2] 开始录制/结束录制")
     print("  [ 0 ] 复位")
+    print("  [ 3 ] 删除当前/上一次录制")
     print("------------------------------------------------")
     
     if controller.last_valid_qpos is not None:
@@ -264,6 +278,13 @@ def main():
                 node.send_output("qpos", pa.array(qpos))
             for action in controller.consume_recorder_actions():
                 node.send_output("recorder_action", pa.array([action], type=pa.int64()))
+            
+            # 检查是否有删除信号
+            delete_count = len(controller.consume_delete_actions())
+            if delete_count > 0:
+                print(f"[KEYBOARD] 发送删除信号 (count: {delete_count})")
+                for _ in range(delete_count):
+                    node.send_output("delete_action", pa.array([1], type=pa.int64()))
 
 if __name__ == "__main__":
     main()
