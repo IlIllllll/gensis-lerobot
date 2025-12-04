@@ -4,6 +4,7 @@ import genesis as gs
 import torch
 from dora import Node
 from pynput import keyboard
+import time
 
 # --- 1. 配置部分 ---
 MJCF_PATH = "/workspace/mujoco_menagerie-main/trs_so_arm100/scene.xml"
@@ -146,6 +147,7 @@ class KeyboardController:
         self.target_euler = self.init_euler.copy()
         self.gripper_pos = self.init_gripper
         # 重新计算初始 qpos
+        time.sleep(2)
         self._solve_ik_and_update(init=True)
         print("[KEYBOARD] 键盘控制器已重置到初始状态")
 
