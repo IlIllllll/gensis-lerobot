@@ -17,6 +17,9 @@ DEFAULT_DATASET_ID = "slobot/dora_collection_01"
 DEFAULT_DATA_DIR = "data"
 DEFAULT_OUTPUT_DIR = "outputs/train"
 
+# 关闭命令行输出
+os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+
 def main():
     node = Node()
     print("TRAINER: 节点启动 (手动清理版 | 5万步)...")

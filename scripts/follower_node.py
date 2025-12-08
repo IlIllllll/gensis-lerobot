@@ -14,6 +14,9 @@ TABLE_H = 0.05
 TABLE_W = 0.8
 TABLE_D = 0.6
 
+# 关闭命令行输出
+os.environ["GENESIS_DISABLE_CLI_FPS"] = "1"
+
 def main():
     node = Node()
     # 使用 GPU 进行物理仿真和渲染
