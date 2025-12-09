@@ -45,9 +45,10 @@ class LeRobotRecorder:
     def init_dataset(self):
         """初始化或重新加载数据集"""
         if self.root.exists():
-            # output_path 下面没有data文件夹时删除output_path目录
-            if not (self.root / "data").exists():
-                print(f"RECORDER: 目录 {self.root} 缺少 'data' 文件夹，将被清理")
+            data_dir = self.root / "data/chunk-000"
+            # 检查 data 目录是否存在，并且是否包含至少一个文件
+            if not data_dir.exists() or not any(data_dir.iterdir()):
+                print(f"RECORDER: 目录 {self.root} 缺少 'data' 文件夹或 'data' 为空，将被清理")
                 shutil.rmtree(self.root)
 
         if self.root.exists():
